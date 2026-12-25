@@ -28,11 +28,13 @@ final class LoginSuccessAnimation extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path check = new Path();
+    private final Path fpPath = new Path();
     private final RectF arcBounds = new RectF();
     private ValueAnimator animator;
     private ValueAnimator scanAnimator;
     private float progress;
     private float scanPhase;
+    private float inputProgress;
     private boolean scanning;
     private boolean succeeded;
     private boolean pingPlayed;
@@ -47,6 +49,15 @@ final class LoginSuccessAnimation extends View {
         params.bottomMargin = EntryViews.dp(context, 18);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         form.addView(this, params);
+    }
+
+    void setInputProgress(float value) {
+        float clamped = Math.max(0f, Math.min(1f, value));
+        if (Math.abs(inputProgress - clamped) < 0.005f) return;
+        inputProgress = clamped;
+        if (!scanning && !succeeded) {
+            invalidate();
+        }
     }
 
     void show() {
@@ -158,7 +169,6 @@ final class LoginSuccessAnimation extends View {
             player.start();
         } catch (RuntimeException unavailable) {
             if (player != null) player.release();
-            // Audio feedback is optional. Authentication and navigation continue.
         }
     }
 
@@ -176,13 +186,13 @@ final class LoginSuccessAnimation extends View {
         float ringR = outerR - 5.5f * unit;
         float innerR = outerR - 9 * unit;
 
-        // Dark outer sensor housing
+        // Outer sensor housing
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(BADGE_OUTER);
         paint.setAlpha(255);
         canvas.drawCircle(cx, cy, outerR, paint);
 
-        // Inner recessed ring
+        // Recessed ring track
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(3.5f * unit);
         paint.setColor(BADGE_RING);
@@ -193,37 +203,37 @@ final class LoginSuccessAnimation extends View {
         paint.setColor(BADGE_INNER);
         canvas.drawCircle(cx, cy, innerR, paint);
 
-        // Top glowing mint indicator arc (matches iOS sensor top bar)
+        // Mint progress / scan arc
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeWidth(3.2f * unit);
+        paint.setStrokeWidth(3.3f * unit);
         arcBounds.set(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
         if (scanning) {
             paint.setColor(MINT_GLOW);
-            paint.setAlpha(235);
-            canvas.drawArc(arcBounds, -90f + scanPhase * 360f, 38f, false, paint);
+            paint.setAlpha(240);
+            canvas.drawArc(arcBounds, -90f + scanPhase * 360f, 54f, false, paint);
         } else if (succeeded) {
             paint.setColor(MINT_GLOW);
             paint.setAlpha(255);
-            float sweep = 360f * Math.min(1f, progress / 0.55f);
-            canvas.drawArc(arcBounds, -90f, sweep, false, paint);
+            canvas.drawArc(arcBounds, -90f, 360f, false, paint);
         } else {
             paint.setColor(MINT_GLOW);
-            paint.setAlpha(220);
-            canvas.drawArc(arcBounds, -102f, 24f, false, paint);
+            paint.setAlpha(inputProgress > 0f ? 255 : 220);
+            float sweep = inputProgress > 0f ? Math.max(24f, inputProgress * 360f) : 24f;
+            float start = inputProgress > 0f ? -90f : -102f;
+            canvas.drawArc(arcBounds, start, sweep, false, paint);
         }
 
         if (!succeeded) {
-            int alpha = scanning ? Math.round(165 + 90 * (float) Math.sin(scanPhase * Math.PI * 2)) : 235;
-            drawFingerprint(canvas, cx, cy, unit, MINT_IDLE, alpha);
+            int alpha = scanning ? Math.round(170 + 85 * (float) Math.sin(scanPhase * Math.PI * 2)) : 235;
+            drawRealisticFingerprint(canvas, cx, cy, unit, MINT_IDLE, alpha);
             return;
         }
 
-        // Success phase: fingerprint fills out then cross-fades to checkmark
         float checkPhase = Math.max(0f, Math.min(1f, (progress - 0.52f) / 0.40f));
         if (checkPhase < 1f) {
             int fpAlpha = Math.round(255 * (1f - checkPhase));
-            drawFingerprint(canvas, cx, cy, unit, MINT_GLOW, fpAlpha);
+            drawRealisticFingerprint(canvas, cx, cy, unit, MINT_GLOW, fpAlpha);
         }
         if (checkPhase > 0f) {
             paint.setStyle(Paint.Style.FILL);
@@ -250,29 +260,66 @@ final class LoginSuccessAnimation extends View {
         }
     }
 
-    private void drawFingerprint(Canvas canvas, float cx, float cy, float unit, int color, int alpha) {
+    private void drawRealisticFingerprint(Canvas canvas, float cx, float cy, float unit, int color, int alpha) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setAlpha(alpha);
-        paint.setStrokeWidth(2.6f * unit);
+        paint.setStrokeWidth(2.15f * unit);
         paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
 
-        // Outer ridge arcs
-        arcBounds.set(cx - 18 * unit, cy - 18 * unit, cx + 18 * unit, cy + 19 * unit);
-        canvas.drawArc(arcBounds, 195f, 150f, false, paint);
-        canvas.drawArc(arcBounds, 12f, 58f, false, paint);
-        canvas.drawArc(arcBounds, 108f, 58f, false, paint);
+        float s = unit * 1.48f;
+        canvas.save();
+        canvas.translate(cx - 12 * s, cy - 12 * s);
+        canvas.scale(s, s);
 
-        // Middle ridge arcs
-        arcBounds.set(cx - 12.5f * unit, cy - 12.5f * unit, cx + 12.5f * unit, cy + 13.5f * unit);
-        canvas.drawArc(arcBounds, 185f, 175f, false, paint);
-        canvas.drawArc(arcBounds, 18f, 130f, false, paint);
+        // Ridge 1 (top left outer arch)
+        fpPath.reset();
+        fpPath.moveTo(4.2f, 10.5f);
+        fpPath.cubicTo(4.2f, 5.8f, 7.6f, 2.5f, 12.0f, 2.5f);
+        fpPath.cubicTo(16.4f, 2.5f, 19.8f, 5.8f, 19.8f, 10.5f);
+        canvas.drawPath(fpPath, paint);
 
-        // Inner ridge loop
-        arcBounds.set(cx - 7 * unit, cy - 7 * unit, cx + 7 * unit, cy + 8 * unit);
-        canvas.drawArc(arcBounds, 175f, 192f, false, paint);
+        // Ridge 2 (left outer curve)
+        fpPath.reset();
+        fpPath.moveTo(3.8f, 13.5f);
+        fpPath.cubicTo(4.8f, 16.5f, 6.2f, 18.8f, 8.2f, 20.4f);
+        canvas.drawPath(fpPath, paint);
 
-        // Center ridge line
-        canvas.drawLine(cx, cy - 1.5f * unit, cx, cy + 10.5f * unit, paint);
+        // Ridge 3 (second arch left-to-top-right)
+        fpPath.reset();
+        fpPath.moveTo(6.6f, 13.0f);
+        fpPath.cubicTo(6.1f, 8.6f, 8.4f, 5.4f, 12.0f, 5.4f);
+        fpPath.cubicTo(15.6f, 5.4f, 17.8f, 8.2f, 17.8f, 12.6f);
+        fpPath.cubicTo(17.8f, 14.8f, 17.2f, 16.8f, 16.0f, 18.5f);
+        canvas.drawPath(fpPath, paint);
+
+        // Ridge 4 (bottom left inner sweep)
+        fpPath.reset();
+        fpPath.moveTo(7.4f, 16.2f);
+        fpPath.cubicTo(8.3f, 18.2f, 9.8f, 19.8f, 11.7f, 21.0f);
+        canvas.drawPath(fpPath, paint);
+
+        // Ridge 5 (inner whorl)
+        fpPath.reset();
+        fpPath.moveTo(9.4f, 14.2f);
+        fpPath.cubicTo(8.8f, 11.0f, 9.9f, 8.2f, 12.2f, 8.2f);
+        fpPath.cubicTo(14.3f, 8.2f, 15.4f, 10.0f, 15.2f, 13.2f);
+        fpPath.cubicTo(15.0f, 15.6f, 14.2f, 17.8f, 12.6f, 19.4f);
+        canvas.drawPath(fpPath, paint);
+
+        // Ridge 6 (core loop)
+        fpPath.reset();
+        fpPath.moveTo(12.0f, 10.8f);
+        fpPath.cubicTo(12.5f, 13.4f, 11.8f, 16.2f, 9.8f, 18.2f);
+        canvas.drawPath(fpPath, paint);
+
+        // Ridge 7 (right outer sweep)
+        fpPath.reset();
+        fpPath.moveTo(20.2f, 13.4f);
+        fpPath.cubicTo(19.9f, 15.8f, 19.0f, 17.8f, 17.6f, 19.4f);
+        canvas.drawPath(fpPath, paint);
+
+        canvas.restore();
     }
 }

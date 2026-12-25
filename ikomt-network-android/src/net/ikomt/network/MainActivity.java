@@ -179,10 +179,10 @@ public final class MainActivity extends Activity {
         EntryViews.gap(options, 12);
         EntryViews.card(options, "Danışan girişi", "IKOMT Clinic · Randevu ve egzersiz",
             R.drawable.ic_entry_advisor, false, () -> startActivity(new Intent(this, AdvisorActivity.class)));
-        EntryViews.gap(content, 19);
-        TextView privacy = EntryViews.text(content, "Gizlilik Politikası", 14, EntryViews.MINT, true);
+        EntryViews.gap(options, 14);
+        TextView privacy = EntryViews.text(options, "Gizlilik Politikası", 14, EntryViews.FOREST, true);
         privacy.setGravity(Gravity.CENTER);
-        privacy.setMinHeight(EntryViews.dp(this, 48));
+        privacy.setMinHeight(EntryViews.dp(this, 44));
         privacy.setPaintFlags(privacy.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         privacy.setFocusable(true);
         privacy.setOnClickListener(view -> LegalReader.open(this, LegalReader.Document.PRIVACY));
@@ -216,12 +216,23 @@ public final class MainActivity extends Activity {
         LinearLayout form = accountPanel("Terapist girişi", "Fizyoterapistler için üst düzey eğitimler");
         loginAnimation = new LoginSuccessAnimation(form);
         EditText user = EntryViews.accountField(form, "E-posta veya kullanıcı adı", InputType.TYPE_CLASS_TEXT);
+        user.setHint("ornek@ikomt.net");
+        user.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_input_mail, 0, 0, 0);
+        user.setCompoundDrawablePadding(EntryViews.dp(this, 10));
         EditText password = EntryViews.accountField(form, "Şifre",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("Şifrenizi girin");
+        password.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_input_lock, 0, 0, 0);
+        password.setCompoundDrawablePadding(EntryViews.dp(this, 10));
         if (Build.VERSION.SDK_INT >= 26) {
             user.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
             password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         }
+        TextView forgot = EntryViews.text(form, "Şifremi unuttum", 14, EntryViews.FOREST, true);
+        forgot.setGravity(Gravity.END);
+        forgot.setPadding(0, EntryViews.dp(this, 4), 0, EntryViews.dp(this, 14));
+        forgot.setOnClickListener(v -> openExternal(Uri.parse(HOME + "wp-login.php?action=lostpassword")));
+
         loginAction = EntryViews.action(form, "Giriş yap", true, () -> {
             String identifier = user.getText().toString().trim();
             if (identifier.isEmpty()) {
@@ -246,18 +257,61 @@ public final class MainActivity extends Activity {
             web.postUrl(HOME + "wp-login.php", body.getBytes(StandardCharsets.UTF_8));
         });
         loginAction.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable activeBtn = new android.graphics.drawable.GradientDrawable();
+        activeBtn.setColor(EntryViews.FOREST);
+        activeBtn.setCornerRadius(EntryViews.dp(this, 14));
+        android.graphics.drawable.GradientDrawable idleBtn = new android.graphics.drawable.GradientDrawable();
+        idleBtn.setColor(0xffeaeee9);
+        idleBtn.setCornerRadius(EntryViews.dp(this, 14));
+
+        Runnable syncState = () -> {
+            String u = user.getText().toString().trim();
+            String p = password.getText().toString();
+            float prog = 0f;
+            if (!u.isEmpty()) prog += Math.min(0.5f, u.length() / 12f * 0.5f);
+            if (!p.isEmpty()) prog += Math.min(0.5f, p.length() / 6f * 0.5f);
+            if (!u.isEmpty() && !p.isEmpty()) prog = 1f;
+            loginAnimation.setInputProgress(prog);
+            boolean ready = !u.isEmpty() && !p.isEmpty();
+            loginAction.setEnabled(ready);
+            loginAction.setBackground(ready ? activeBtn : idleBtn);
+            loginAction.setTextColor(ready ? 0xffffffff : 0xff8c9c94);
+        };
+        android.text.TextWatcher watcher = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { syncState.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        };
+        user.addTextChangedListener(watcher);
+        password.addTextChangedListener(watcher);
+        syncState.run();
+
         loginStatus = EntryViews.text(form, "", 14, EntryViews.FOREST, false);
         loginStatus.setVisibility(View.GONE);
         loginAction.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         loginStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        EntryViews.gap(form, 8);
-        EntryViews.action(form, "Şifremi unuttum", false,
-            () -> openExternal(Uri.parse(HOME + "wp-login.php?action=lostpassword"))).setGravity(Gravity.CENTER);
-        EntryViews.gap(form, 8);
-        EntryViews.action(form, "Hesabın yok mu? Kayıt ol", false, this::showTherapistRegistration)
-            .setGravity(Gravity.CENTER);
-        EntryViews.gap(form, 8);
-        EntryViews.back(form, "Geri · Giriş seçimi", this::returnToEntry);
+
+        EntryViews.gap(form, 18);
+        TextView registerLink = new TextView(this);
+        android.text.SpannableString regText = new android.text.SpannableString("Hesabın yok mu? Kayıt ol");
+        regText.setSpan(new android.text.style.UnderlineSpan(), 16, regText.length(), 0);
+        regText.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 16, regText.length(), 0);
+        registerLink.setText(regText);
+        registerLink.setTextColor(EntryViews.FOREST);
+        registerLink.setTextSize(14);
+        registerLink.setGravity(Gravity.CENTER);
+        registerLink.setPadding(0, EntryViews.dp(this, 6), 0, EntryViews.dp(this, 14));
+        registerLink.setOnClickListener(v -> showTherapistRegistration());
+        form.addView(registerLink, new LinearLayout.LayoutParams(-1, -2));
+
+        Button backBtn = EntryViews.back(form, "Geri · Giriş seçimi", this::returnToEntry);
+        android.graphics.drawable.GradientDrawable backBg = new android.graphics.drawable.GradientDrawable();
+        backBg.setColor(0xfff1f4f0);
+        backBg.setStroke(EntryViews.dp(this, 1), 0xffcfd9d3);
+        backBg.setCornerRadius(EntryViews.dp(this, 14));
+        backBtn.setBackground(backBg);
+        backBtn.setTextColor(EntryViews.FOREST);
+        backBtn.setGravity(Gravity.CENTER);
     }
 
     private void showTherapistRegistration() {

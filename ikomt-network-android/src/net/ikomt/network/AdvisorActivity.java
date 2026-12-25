@@ -192,14 +192,25 @@ public final class AdvisorActivity extends Activity {
         changeScreen("login", true);
         LinearLayout form = accountPanel("Danışan girişi", null);
         LoginSuccessAnimation loginAnimation = new LoginSuccessAnimation(form);
-        EditText identifier = accountField(form, "Ad soyad, kullanıcı adı veya e-posta",
+        EditText identifier = accountField(form, "Kullanıcı adı veya e-posta",
             InputType.TYPE_CLASS_TEXT);
-        EditText password = accountField(form, "Şifreniz",
+        identifier.setHint("ornek@eposta.com");
+        identifier.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_input_user, 0, 0, 0);
+        identifier.setCompoundDrawablePadding(EntryViews.dp(this, 10));
+        EditText password = accountField(form, "Şifre",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("Şifrenizi girin");
+        password.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_input_lock, 0, 0, 0);
+        password.setCompoundDrawablePadding(EntryViews.dp(this, 10));
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             identifier.setAutofillHints(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS);
             password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         }
+        TextView forgot = text(form, "Şifremi unuttum", 14, FOREST, true);
+        forgot.setGravity(Gravity.END);
+        forgot.setPadding(0, EntryViews.dp(this, 4), 0, EntryViews.dp(this, 14));
+        forgot.setOnClickListener(v -> showPasswordReset(identifier.getText().toString().trim()));
+
         TextView status = new TextView(this);
         status.setTextColor(FOREST);
         status.setTextSize(14);
@@ -208,6 +219,36 @@ public final class AdvisorActivity extends Activity {
         Button login = action(form, "Giriş yap", true, () -> {});
         login.setGravity(Gravity.CENTER);
         login.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+        android.graphics.drawable.GradientDrawable activeBtn = new android.graphics.drawable.GradientDrawable();
+        activeBtn.setColor(FOREST);
+        activeBtn.setCornerRadius(EntryViews.dp(this, 14));
+        android.graphics.drawable.GradientDrawable idleBtn = new android.graphics.drawable.GradientDrawable();
+        idleBtn.setColor(0xffeaeee9);
+        idleBtn.setCornerRadius(EntryViews.dp(this, 14));
+
+        Runnable syncState = () -> {
+            String u = identifier.getText().toString().trim();
+            String p = password.getText().toString();
+            float prog = 0f;
+            if (!u.isEmpty()) prog += Math.min(0.5f, u.length() / 12f * 0.5f);
+            if (!p.isEmpty()) prog += Math.min(0.5f, p.length() / 6f * 0.5f);
+            if (!u.isEmpty() && !p.isEmpty()) prog = 1f;
+            loginAnimation.setInputProgress(prog);
+            boolean ready = !u.isEmpty() && !p.isEmpty();
+            login.setEnabled(ready);
+            login.setBackground(ready ? activeBtn : idleBtn);
+            login.setTextColor(ready ? 0xffffffff : 0xff8c9c94);
+        };
+        android.text.TextWatcher watcher = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { syncState.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        };
+        identifier.addTextChangedListener(watcher);
+        password.addTextChangedListener(watcher);
+        syncState.run();
+
         login.setOnClickListener(view -> {
             String identity = identifier.getText().toString().trim();
             if (identity.isEmpty()) {
@@ -237,7 +278,7 @@ public final class AdvisorActivity extends Activity {
                         loginAnimation.play(showPanel);
                     })) return;
                     loginAnimation.reset();
-                    login.setEnabled(true);
+                    syncState.run();
                     login.setText("Giriş yap");
                     status.setText(response.optString("message", "Giriş tamamlanamadı."));
                     status.setVisibility(View.VISIBLE);
@@ -245,14 +286,27 @@ public final class AdvisorActivity extends Activity {
             });
         });
         form.addView(status);
-        gap(form, 10);
-        action(form, "Şifremi unuttum", false, () -> showPasswordReset(identifier.getText().toString().trim()))
-            .setGravity(Gravity.CENTER);
-        gap(form, 10);
-        ClinicChrome.tile(form, "Hesap oluştur", "IKOMT Clinic danışan hesabı açın",
-            R.drawable.ic_entry_advisor, false, false, this::showRegistration);
-        gap(form, 10);
-        EntryViews.back(form, "Geri · Giriş seçimi", this::finish);
+        gap(form, 18);
+        TextView registerLink = new TextView(this);
+        android.text.SpannableString regText = new android.text.SpannableString("Hesabım yok, kayıt ol");
+        regText.setSpan(new android.text.style.UnderlineSpan(), 13, regText.length(), 0);
+        regText.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 13, regText.length(), 0);
+        registerLink.setText(regText);
+        registerLink.setTextColor(FOREST);
+        registerLink.setTextSize(14);
+        registerLink.setGravity(Gravity.CENTER);
+        registerLink.setPadding(0, EntryViews.dp(this, 6), 0, EntryViews.dp(this, 14));
+        registerLink.setOnClickListener(v -> showRegistration());
+        form.addView(registerLink, new LinearLayout.LayoutParams(-1, -2));
+
+        Button backBtn = EntryViews.back(form, "Geri · Giriş seçimi", this::finish);
+        android.graphics.drawable.GradientDrawable backBg = new android.graphics.drawable.GradientDrawable();
+        backBg.setColor(0xfff1f4f0);
+        backBg.setStroke(EntryViews.dp(this, 1), 0xffcfd9d3);
+        backBg.setCornerRadius(EntryViews.dp(this, 14));
+        backBtn.setBackground(backBg);
+        backBtn.setTextColor(FOREST);
+        backBtn.setGravity(Gravity.CENTER);
     }
 
     private void showPasswordReset(String initialEmail) {
