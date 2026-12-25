@@ -240,7 +240,7 @@
         ));
         for (const card of profileCards) {
             const label = cardLabel(card);
-            if (directLessons || (!hasEducation && label === 'IKOMT Education')) card.hidden = true;
+            if (directLessons || /^IKOMT\s*Education\b/iu.test(label)) card.hidden = true;
         }
         for (const details of document.querySelectorAll('details')) {
             const label = details.querySelector(':scope > summary')?.textContent || '';

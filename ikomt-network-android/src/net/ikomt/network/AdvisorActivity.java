@@ -190,7 +190,8 @@ public final class AdvisorActivity extends Activity {
 
     private void showAdvisorLogin() {
         changeScreen("login", true);
-        LinearLayout form = accountPanel("Danışan girişi", "Hesabınıza giriş yapın");
+        LinearLayout form = accountPanel("Danışan girişi", null);
+        LoginSuccessAnimation loginAnimation = new LoginSuccessAnimation(form);
         EditText identifier = accountField(form, "Ad soyad, kullanıcı adı veya e-posta",
             InputType.TYPE_CLASS_TEXT);
         EditText password = accountField(form, "Şifreniz",
@@ -204,7 +205,6 @@ public final class AdvisorActivity extends Activity {
         status.setTextSize(14);
         status.setVisibility(View.GONE);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        LoginSuccessAnimation loginAnimation = new LoginSuccessAnimation(password);
         Button login = action(form, "Giriş yap", true, () -> {});
         login.setGravity(Gravity.CENTER);
         login.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);

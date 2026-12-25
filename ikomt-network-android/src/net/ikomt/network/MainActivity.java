@@ -213,7 +213,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showTherapistLogin() {
-        LinearLayout form = accountPanel("Terapist girişi", "IKOMT Network");
+        LinearLayout form = accountPanel("Terapist girişi", "Fizyoterapistler için üst düzey eğitimler");
+        loginAnimation = new LoginSuccessAnimation(form);
         EditText user = EntryViews.accountField(form, "E-posta veya kullanıcı adı", InputType.TYPE_CLASS_TEXT);
         EditText password = EntryViews.accountField(form, "Şifre",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -221,7 +222,6 @@ public final class MainActivity extends Activity {
             user.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
             password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         }
-        loginAnimation = new LoginSuccessAnimation(password);
         loginAction = EntryViews.action(form, "Giriş yap", true, () -> {
             String identifier = user.getText().toString().trim();
             if (identifier.isEmpty()) {
