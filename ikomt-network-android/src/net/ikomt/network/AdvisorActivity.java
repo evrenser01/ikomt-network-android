@@ -630,16 +630,16 @@ public final class AdvisorActivity extends Activity {
         LinearLayout settings = panel(content);
         ClinicChrome.profileRow(settings, "Kişisel bilgiler ve bildirimler", R.drawable.ic_entry_advisor,
             this::showAccountSettings, true);
-        ClinicChrome.profileRow(settings, "Şifre değiştir", R.drawable.ic_password_hide,
+        ClinicChrome.profileRow(settings, "Şifre değiştir", R.drawable.ic_clinic_lock,
             this::showChangePassword, false);
 
         gap(content, 18);
         text(content, "Üyelik ve gizlilik", 21, FOREST, true);
         gap(content, 8);
         LinearLayout legal = panel(content);
-        addProfileDocument(legal, LegalReader.Document.PRIVACY, R.drawable.ic_password_hide, true);
-        addProfileDocument(legal, LegalReader.Document.CLINIC, R.drawable.ic_clinic_packages, true);
-        addProfileDocument(legal, LegalReader.Document.TERMS, R.drawable.ic_clinic_packages, true);
+        addProfileDocument(legal, LegalReader.Document.PRIVACY, R.drawable.ic_clinic_shield, true);
+        addProfileDocument(legal, LegalReader.Document.CLINIC, R.drawable.ic_clinic_doc, true);
+        addProfileDocument(legal, LegalReader.Document.TERMS, R.drawable.ic_clinic_doc, true);
         addProfileDocument(legal, LegalReader.Document.COMMUNICATIONS, R.drawable.ic_clinic_bell, false);
         gap(content, 9);
         addProfileDocument(content, LegalReader.Document.SUPPORT, R.drawable.ic_clinic_headphones, false);
