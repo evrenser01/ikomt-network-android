@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "188534355584",
+    "project_id": "ikomt-network",
+    "storage_bucket": "ikomt-network.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:188534355584:android:b5a1d4fa91d7322f11d865",
+        "android_client_info": {
+          "package_name": "net.ikomt.network"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwYun8vdE4EKkgCQWXG6UxvwvJ7M3iSro"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
