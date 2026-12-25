@@ -1,0 +1,204 @@
+--- a/ikomt-clinic/appointments.php
++++ b/ikomt-clinic/appointments.php
+@@ -1,7 +1,8 @@
+ <?php
+ if (!defined('ABSPATH')) exit;
++require_once __DIR__ . '/app-booking.php';
+ final class IKC_Appointments {
+- const VERSION='1.5.64';
++ const VERSION='1.5.65';
+  static function init(){
+   add_action('admin_init',[__CLASS__,'install']);
+   add_action('init',[__CLASS__,'shortcodes']);
+@@ -23,7 +24,7 @@
+   if(!current_user_can('manage_options') || get_option('ikcap_schema')===self::VERSION) return;
+   global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $p=$wpdb->prefix.'ikcap_';$c=$wpdb->get_charset_collate();
+   $sql=[
+-   "CREATE TABLE {$p}appointments (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, therapist_id bigint(20) unsigned NOT NULL, service_id bigint(20) unsigned NOT NULL, patient_id bigint(20) unsigned NOT NULL DEFAULT 0, full_name varchar(190) NOT NULL, phone varchar(40) NOT NULL, email varchar(190) NOT NULL, starts_at datetime NOT NULL, ends_at datetime NOT NULL, status varchar(25) NOT NULL DEFAULT 'pending', source varchar(40) NOT NULL DEFAULT 'profile', created_at datetime NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (id), KEY therapist_start (therapist_id,starts_at), KEY therapist_status (therapist_id,status)) $c;",
++   "CREATE TABLE {$p}appointments (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, therapist_id bigint(20) unsigned NOT NULL, service_id bigint(20) unsigned NOT NULL, patient_id bigint(20) unsigned NOT NULL DEFAULT 0, full_name varchar(190) NOT NULL, phone varchar(40) NOT NULL, email varchar(190) NOT NULL, starts_at datetime NOT NULL, ends_at datetime NOT NULL, status varchar(25) NOT NULL DEFAULT 'pending', source varchar(40) NOT NULL DEFAULT 'profile', clinic_account_id bigint(20) unsigned NOT NULL DEFAULT 0, clinic_pass_hash char(64) DEFAULT NULL, created_at datetime NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (id), KEY therapist_start (therapist_id,starts_at), KEY therapist_status (therapist_id,status), UNIQUE KEY clinic_pass_hash (clinic_pass_hash)) $c;",
+    "CREATE TABLE {$p}services (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, therapist_id bigint(20) unsigned NOT NULL, title varchar(120) NOT NULL, minutes int(10) unsigned NOT NULL DEFAULT 60, active tinyint(1) NOT NULL DEFAULT 1, online tinyint(1) NOT NULL DEFAULT 1, PRIMARY KEY (id), KEY therapist_id (therapist_id)) $c;",
+    "CREATE TABLE {$p}blocks (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, therapist_id bigint(20) unsigned NOT NULL, starts_at datetime NOT NULL, ends_at datetime NOT NULL, note varchar(190) NOT NULL DEFAULT '', PRIMARY KEY (id), KEY therapist_start (therapist_id,starts_at)) $c;"
+   ];foreach($sql as $q) dbDelta($q); update_option('ikcap_schema',self::VERSION,false);
+@@ -92,7 +93,7 @@
+   wp_enqueue_style('ikcap-style',plugins_url('assets/appointments.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_style('ikc-notifications',plugins_url('assets/notifications.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_script('ikc-notifications',plugins_url('assets/notifications.js',__FILE__),[],IKOMT_Clinic::VERSION,true);
+-  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],IKOMT_Clinic::VERSION,true);
++  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],self::VERSION,true);
+   wp_localize_script('ikcap-script','IKCAP',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('ikcap_nonce'),'publicNonce'=>wp_create_nonce('ikcap_public')]);
+  }
+  static function dashboard(){if(!self::allowed())return '<p>Randevu paneline erişim yetkiniz yok.</p>';
+@@ -106,7 +107,7 @@
+   wp_enqueue_style('ikcap-style',plugins_url('assets/appointments.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_style('ikc-notifications',plugins_url('assets/notifications.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_script('ikc-notifications',plugins_url('assets/notifications.js',__FILE__),[],IKOMT_Clinic::VERSION,true);
+-  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],IKOMT_Clinic::VERSION,true);
++  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],self::VERSION,true);
+   wp_localize_script('ikcap-script','IKCAP',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('ikcap_nonce'),'publicNonce'=>wp_create_nonce('ikcap_public')]);
+   echo '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';wp_head();echo '</head><body style="margin:0;background:#f5f8f9;font-family:Arial,sans-serif">';echo self::dashboard();wp_footer();echo '</body></html>';exit;
+  }
+@@ -120,7 +121,7 @@
+   wp_enqueue_style('ikcap-style',plugins_url('assets/appointments.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_style('ikc-notifications',plugins_url('assets/notifications.css',__FILE__),[],IKOMT_Clinic::VERSION);
+   wp_enqueue_script('ikc-notifications',plugins_url('assets/notifications.js',__FILE__),[],IKOMT_Clinic::VERSION,true);
+-  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],IKOMT_Clinic::VERSION,true);
++  wp_enqueue_script('ikcap-script',plugins_url('assets/appointments.js',__FILE__),['ikc-notifications'],self::VERSION,true);
+   wp_localize_script('ikcap-script','IKCAP',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('ikcap_nonce'),'publicNonce'=>wp_create_nonce('ikcap_public')]);
+   echo '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';wp_head();echo '</head><body style="margin:0;background:#f5f8f9;font-family:Arial,sans-serif">';echo self::booking($uid);wp_footer();echo '</body></html>';exit;
+  }
+@@ -212,10 +213,11 @@
+    $id=(int)$r['patient_id'];
+    if($id){$exists=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM $p WHERE id=%d AND therapist_user_id=%d",$id,$uid));if(!$exists)$id=0;}
+    // Legacy appointments do not contain TC; match uniquely by normalized phone and/or email.
+-   if(!$id && ($r['source']??'')!=='profile_tc_unmatched'){$m=self::find_patient_match($uid,'',$r['full_name'],$r['phone'],$r['email']);$id=(int)$m['id'];
++   if(!$id && !in_array($r['source']??'', ['profile_tc_unmatched','clinic_app'], true)){$m=self::find_patient_match($uid,'',$r['full_name'],$r['phone'],$r['email']);$id=(int)$m['id'];
+     if($id)$wpdb->update($a,['patient_id'=>$id],['id'=>(int)$r['id'],'therapist_id'=>$uid],['%d'],['%d','%d']);
+    }
+    $r['patient_match']=$id;
++   unset($r['clinic_account_id'], $r['clinic_pass_hash']);
+   }unset($r);
+   wp_send_json_success(['items'=>$rows]);
+  }
+@@ -324,16 +326,30 @@
+   return $out;}
+  static function public_slots(){self::public_guard();$uid=absint($_POST['therapist_id']??0);if(!self::allowed($uid))wp_send_json_error(['message'=>'Takvim kullanılamıyor'],404);$service=absint($_POST['service_id']??0);$date=sanitize_text_field($_POST['date']??'');wp_send_json_success(['services'=>self::services($uid,true),'default_service_id'=>self::default_service_id($uid),'today'=>wp_date('Y-m-d'),'slots'=>$service&&$date?self::slots($uid,$service,$date):[]]);}
+  static function public_request(){self::public_guard();if(!empty($_POST['website']))wp_send_json_success(['message'=>'Talebiniz alınmıştır.']);$uid=absint($_POST['therapist_id']??0);if(!self::allowed($uid))wp_send_json_error(['message'=>'Randevu kullanılamıyor'],404);if(empty($_POST['consent']))wp_send_json_error(['message'=>'Bilgilendirme onayı gerekli'],400);$name=sanitize_text_field(wp_unslash($_POST['full_name']??''));$phone=self::phone($_POST['phone']??'');$email=sanitize_email(wp_unslash($_POST['email']??''));$service=absint($_POST['service_id']??0);$date=sanitize_text_field($_POST['date']??'');$time=sanitize_text_field($_POST['time']??'');
++  $app_pass=wp_unslash($_POST['clinic_app_pass']??'');
++  $app_user=$app_pass!==''?ikcap_app_pass_user($app_pass,$uid):false;
++  if($app_pass!==''&&!$app_user)wp_send_json_error(['message'=>'Randevu doğrulaması sona erdi. Uygulamada Online randevu al düğmesine tekrar dokunun.'],409);
++  if($app_user){
++   $name=sanitize_text_field($app_user->display_name);
++   $email=sanitize_email($app_user->user_email);
++  }
+   // Optional TC is used only for server-side matching; never store or return it in appointment data.
+-  $tc=preg_replace('/\D/','',(string)wp_unslash($_POST['tc']??''));
++  $tc=$app_user?'':preg_replace('/\D/','',(string)wp_unslash($_POST['tc']??''));
+   if($tc!==''&&!IKOMT_Clinic::valid_tc($tc))wp_send_json_error(['message'=>'TC kimlik numarasını kontrol ediniz veya alanı boş bırakınız.'],400);
+   if(mb_strlen($name)<3||mb_strlen($name)>190||strlen($phone)<10||!is_email($email)||!in_array($time,self::slots($uid,$service,$date),true))wp_send_json_error(['message'=>'Bilgileri ve müsait saati kontrol ediniz'],400);
+-  $match=self::find_patient_match($uid,$tc,$name,$phone,$email);
++  $match=$app_user?['id'=>0,'mode'=>'app']:self::find_patient_match($uid,$tc,$name,$phone,$email);
+   // If the patient supplied a TC that did not match, do not later re-link by name and phone.
+-  $appointment_source=$match['mode']==='no_tc_match'?'profile_tc_unmatched':'profile';
++  $appointment_source=$app_user?'clinic_app':($match['mode']==='no_tc_match'?'profile_tc_unmatched':'profile');
+   // Serialize competing submissions per therapist/day to avoid double booking.
+   global $wpdb;$lock='ikcap_'.substr(hash('sha256',$uid.'_'.$date),0,40);if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,5)',$lock))!==1)wp_send_json_error(['message'=>'Takvim meşgul, tekrar deneyiniz'],503);
+-  try{if(!in_array($time,self::slots($uid,$service,$date),true))wp_send_json_error(['message'=>'Bu saat artık müsait değil'],409);$mins=(int)$wpdb->get_var($wpdb->prepare('SELECT minutes FROM '.$wpdb->prefix.'ikcap_services WHERE id=%d AND therapist_id=%d',$service,$uid));$start=self::datetime($date.' '.$time);$end=$start->modify('+'.$mins.' minutes');$ok=$wpdb->insert($wpdb->prefix.'ikcap_appointments',['therapist_id'=>$uid,'service_id'=>$service,'patient_id'=>(int)$match['id'],'full_name'=>$name,'phone'=>$phone,'email'=>$email,'starts_at'=>$start->format('Y-m-d H:i:s'),'ends_at'=>$end->format('Y-m-d H:i:s'),'status'=>'pending','source'=>$appointment_source,'created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')]);if(!$ok)wp_send_json_error(['message'=>'Kayıt oluşturulamadı'],500);$row=['id'=>(int)$wpdb->insert_id,'therapist_id'=>$uid,'full_name'=>$name,'phone'=>$phone,'email'=>$email,'starts_at'=>$start->format('Y-m-d H:i:s')];self::notify($row,'pending');wp_send_json_success(['message'=>'Randevu talebiniz alındı. Onay bildirimi e-posta ile gönderilecektir.']);}finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
++  try{if(!in_array($time,self::slots($uid,$service,$date),true))wp_send_json_error(['message'=>'Bu saat artık müsait değil'],409);$mins=(int)$wpdb->get_var($wpdb->prepare('SELECT minutes FROM '.$wpdb->prefix.'ikcap_services WHERE id=%d AND therapist_id=%d',$service,$uid));$start=self::datetime($date.' '.$time);$end=$start->modify('+'.$mins.' minutes');$record=['therapist_id'=>$uid,'service_id'=>$service,'patient_id'=>(int)$match['id'],'full_name'=>$name,'phone'=>$phone,'email'=>$email,'starts_at'=>$start->format('Y-m-d H:i:s'),'ends_at'=>$end->format('Y-m-d H:i:s'),'status'=>'pending','source'=>$appointment_source,'created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')];
++  if($app_user){
++   $record['clinic_account_id']=(int)$app_user->ID;
++   $record['clinic_pass_hash']=hash('sha256',$app_pass);
++  }
++  $ok=$wpdb->insert($wpdb->prefix.'ikcap_appointments',$record);
++  if(!$ok)wp_send_json_error(['message'=>'Kayıt oluşturulamadı'],500);
++  if($app_user)delete_transient(ikcap_app_pass_key($app_pass));$row=['id'=>(int)$wpdb->insert_id,'therapist_id'=>$uid,'full_name'=>$name,'phone'=>$phone,'email'=>$email,'starts_at'=>$start->format('Y-m-d H:i:s')];self::notify($row,'pending');wp_send_json_success(['message'=>'Randevu talebiniz alındı. Onay bildirimi e-posta ile gönderilecektir.']);}finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+  }
+  static function manual(){
+   self::guard();
+--- a/ikomt-clinic/assets/appointments.js
++++ b/ikomt-clinic/assets/appointments.js
+@@ -3,7 +3,7 @@
+ const clean=(s)=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+ const statusMap={pending:'Onay bekliyor',confirmed:'Onaylandı',completed:'Tamamlandı',no_show:'Gelmedi',cancelled:'İptal edildi',rejected:'Reddedildi'};
+ const statusIconMap={pending:'🕓',confirmed:'✓',completed:'✔',no_show:'•',cancelled:'—',rejected:'—'};
+-const sourceMap={therapist:'Panel girişi',manual:'Panel girişi',public:'Online talep',profile:'Online talep',profile_tc_unmatched:'Online talep',whatsapp_test:'WhatsApp testi'};
++const sourceMap={therapist:'Panel girişi',manual:'Panel girişi',public:'Online talep',profile:'Online talep',profile_tc_unmatched:'Online talep',clinic_app:'Clinic uygulaması',whatsapp_test:'WhatsApp testi'};
+ const statusLabel=s=>statusMap[s]||s;
+ const statusIcon=s=>statusIconMap[s]||'•';
+ const sourceLabel=s=>sourceMap[s]||s||'';
+@@ -23,7 +23,12 @@
+  service.addEventListener('change',update);date.addEventListener('change',update);update();
+  next.addEventListener('click',()=>{if(!service.value||!date.value||!time.value){result.textContent='Önce hizmet, gün ve müsait saat seçiniz.';return;}stage(2);result.textContent='';});
+  back.addEventListener('click',()=>{stage(1);update();});
+- f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;send.disabled=true;result.textContent='Talebiniz gönderiliyor…';try{const fields=Object.fromEntries(new FormData(f).entries());fields.therapist_id=uid;fields.service_id=service.value;fields.date=date.value;fields.time=time.value;fields.consent=$('[name=consent]',f).checked?'1':'';const r=await call('public_request',fields,true);f.reset();date.value=date.getAttribute('min')||'';stage(1);await update();result.textContent=r.message;}catch(err){result.textContent=err.message;}finally{send.disabled=false;}});
++ f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;send.disabled=true;result.textContent='Talebiniz gönderiliyor…';try{const fields=Object.fromEntries(new FormData(f).entries());fields.therapist_id=uid;fields.service_id=service.value;fields.date=date.value;fields.time=time.value;fields.consent=$('[name=consent]',f).checked?'1':'';const r=await call('public_request',fields,true);if(fields.clinic_app_pass){
++  f.querySelector('[name=clinic_app_pass]')?.remove();
++  f.querySelectorAll('[data-ikomt-app-locked]').forEach(input=>{input.readOnly=false;delete input.dataset.ikomtAppLocked;});
++  const tc=f.elements.namedItem('tc');if(tc){tc.disabled=false;tc.closest('label').hidden=false;}
++  wrap.querySelector('.ikomt-clinic-account-note')?.remove();
++ }f.reset();date.value=date.getAttribute('min')||'';stage(1);await update();result.textContent=r.message;}catch(err){result.textContent=err.message;}finally{send.disabled=false;}});
+ }
+ function initDashboard(root){
+  const calSection=$('.ikcap-calendar-section',root),manualSection=$('#ikcap-manual-form',root)?.closest('.ikcap-panel'),listSection=$('.ikcap-list-section',root),settingsSection=$('.ikcap-settings-accordion',root);
+@@ -197,7 +202,7 @@
+  const shown=listFilter==='pending'?d.items.filter(a=>a.status==='pending'):d.items;
+  const entries=shown.map(a=>{
+   const initials=String(a.full_name||'').trim().split(/\s+/).slice(0,2).map(x=>x.charAt(0)).join('').toLocaleUpperCase('tr-TR');
+-  const patientInfo=a.patient_match?'Kayıtlı':'Yeni Hasta';
++  const patientInfo=a.source==='clinic_app'?'Kayıtlı danışan · Uygulamadan':a.patient_match?'Kayıtlı':'Yeni Hasta';
+   const actions=a.status==='pending'?`<button class="ikcap-decision" data-id="${a.id}" data-status="confirmed">Onayla</button><button class="ikcap-decision ikcap-decision--ghost" data-id="${a.id}" data-status="rejected">Reddet</button>`:a.status==='confirmed'?`<button class="ikcap-decision" data-id="${a.id}" data-status="completed">Tamamlandı</button><button class="ikcap-decision ikcap-decision--ghost" data-id="${a.id}" data-status="no_show">Gelmedi</button><button class="ikcap-decision ikcap-decision--ghost" data-id="${a.id}" data-status="cancelled">İptal</button>`:'';
+   return `<article class="ikcap-data-row" data-appointment-id="${a.id}" title="Düzenlemek için çift tıklayın">
+   <div class="ikcap-person"><span class="ikcap-avatar">${clean(initials)}</span><span><strong>${clean(a.full_name)}</strong><small>${clean(a.phone||'')}</small></span></div>
+--- /dev/null
++++ b/ikomt-clinic/app-booking.php
+@@ -0,0 +1,71 @@
++<?php
++if (!defined('ABSPATH')) {
++    exit;
++}
++
++add_action('rest_api_init', static function () {
++    register_rest_route('ikomt-clinic/v1', '/appointments/app-pass', [
++        'methods' => 'POST',
++        'permission_callback' => static function ($request) {
++            return function_exists('ikc_account_session_user') && ikc_account_session_user($request)
++                ? true
++                : new WP_Error('ikomt_clinic_session', 'Yeniden giriş yapın.', ['status' => 401]);
++        },
++        'callback' => 'ikcap_issue_app_pass',
++    ]);
++});
++
++function ikcap_issue_app_pass($request) {
++    $user = ikc_account_session_user($request);
++    $therapist_id = absint($request->get_param('therapist_id'));
++    if (!$user || !$therapist_id || !IKC_Appointments::allowed($therapist_id)) {
++        return new WP_Error('ikcap_app_booking', 'Randevu formu kullanılamıyor.', ['status' => 403]);
++    }
++
++    $pass = bin2hex(random_bytes(24));
++    $key = ikcap_app_pass_key($pass);
++    $session_key = 'ikc_session_' . hash('sha256', $request->get_param('session'));
++    if (!set_transient($key, [
++        'user_id' => (int) $user->ID,
++        'therapist_id' => $therapist_id,
++        'session_key' => $session_key,
++    ], 30 * MINUTE_IN_SECONDS)) {
++        return new WP_Error('ikcap_app_booking', 'Randevu doğrulaması hazırlanamadı.', ['status' => 503]);
++    }
++
++    $phone = IKC_Appointments::phone(get_user_meta($user->ID, 'billing_phone', true));
++    $response = new WP_REST_Response([
++        'booking_pass' => $pass,
++        'name' => $user->display_name,
++        'email' => $user->user_email,
++        'phone' => strlen($phone) >= 10 && strlen($phone) <= 15 ? $phone : '',
++    ]);
++    $response->header('Cache-Control', 'private, no-store');
++    return $response;
++}
++
++function ikcap_app_pass_key($pass) {
++    return 'ikcap_app_' . hash('sha256', $pass);
++}
++
++function ikcap_app_pass_user($pass, $therapist_id) {
++    if (!is_string($pass) || !preg_match('/\A[a-f0-9]{48}\z/', $pass)) {
++        return false;
++    }
++
++    $proof = get_transient(ikcap_app_pass_key($pass));
++    if (!is_array($proof) || $proof['therapist_id'] !== $therapist_id) {
++        return false;
++    }
++
++    $session = get_transient($proof['session_key']);
++    $user = get_userdata($proof['user_id']);
++    if (!is_array($session) || (int) ($session['id'] ?? 0) !== (int) $proof['user_id']
++            || !function_exists('ikc_account_is_client') || !ikc_account_is_client($user)
++            || !is_string($session['password_version'] ?? null)
++            || !hash_equals($session['password_version'], hash('sha256', $user->user_pass))) {
++        return false;
++    }
++
++    return $user;
++}
