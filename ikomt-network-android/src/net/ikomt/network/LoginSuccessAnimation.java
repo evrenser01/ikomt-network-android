@@ -7,6 +7,8 @@ import android.app.NotificationManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -17,13 +19,15 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 
 final class LoginSuccessAnimation extends View {
-    private static final int DOT_COUNT = 5;
-    private static final int MUTED_GREEN = 0xff53746a;
+    private static final int FOREST = 0xff12362e;
     private static final int SUCCESS_GREEN = 0xff20764e;
+    private static final int SOFT_GREEN = 0xffdff1e6;
 
     private final EditText password;
     private final FrameLayout passwordBox;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF arcBounds = new RectF();
     private final Path check = new Path();
     private ValueAnimator animator;
     private float progress;
@@ -37,6 +41,10 @@ final class LoginSuccessAnimation extends View {
         GradientDrawable background = EntryViews.surface(getContext(), 0xfff6f8f4, 12);
         background.setStroke(EntryViews.dp(getContext(), 1), 0xffc4d4ca);
         setBackground(background);
+        textPaint.setColor(FOREST);
+        textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        textPaint.setTextSize(EntryViews.dp(getContext(), 14));
+        textPaint.setTextAlign(Paint.Align.LEFT);
     }
 
     void show() {
@@ -45,7 +53,6 @@ final class LoginSuccessAnimation extends View {
         setInputVisibility(INVISIBLE);
         progress = 0f;
         pingPlayed = false;
-        // The password box wraps its contents. A match-parent animation would fill the scroll area.
         passwordBox.addView(this, new FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, fieldHeight));
     }
@@ -68,12 +75,12 @@ final class LoginSuccessAnimation extends View {
             return;
         }
         animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(460);
+        animator.setDuration(680);
         animator.setInterpolator(new AccelerateDecelerateInterpolator());
         animator.addUpdateListener(animation -> {
             progress = (float) animation.getAnimatedValue();
             invalidate();
-            if (progress >= 0.58f && !pingPlayed) playPingOnce();
+            if (progress >= 0.72f && !pingPlayed) playPingOnce();
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator animation) {
@@ -115,7 +122,6 @@ final class LoginSuccessAnimation extends View {
             player.start();
         } catch (RuntimeException unavailable) {
             if (player != null) player.release();
-            // Audio feedback is optional. Authentication and navigation continue.
         }
     }
 
@@ -136,41 +142,66 @@ final class LoginSuccessAnimation extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float centerX = getWidth() / 2f;
-        float centerY = getHeight() / 2f;
         float unit = EntryViews.dp(getContext(), 1);
-        float gather = Math.min(1f, progress / 0.52f);
-        float draw = Math.max(0f, Math.min(1f, (progress - 0.45f) / 0.40f));
+        float centerY = getHeight() / 2f;
+        float radius = 14f * unit;
 
-        paint.setStyle(Paint.Style.FILL);
-        if (draw > 0f) {
-            paint.setColor(0xffdff1e6);
-            paint.setAlpha(Math.round(255 * draw));
-            canvas.drawCircle(centerX, centerY, 15 * unit, paint);
-        }
-        paint.setColor(progress > 0f ? SUCCESS_GREEN : MUTED_GREEN);
-        paint.setAlpha(Math.round(255 * (1f - draw)));
-        for (int dot = 0; dot < DOT_COUNT; dot++) {
-            float offset = (dot - (DOT_COUNT - 1) / 2f) * 9 * unit;
-            canvas.drawCircle(centerX + offset * (1f - gather) - 3 * unit * gather,
-                centerY + 6 * unit * gather, 2.5f * unit, paint);
-        }
+        if (progress < 0.72f) {
+            float centerX = getWidth() / 2f;
+            float ringPhase = progress / 0.72f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(FOREST);
+            canvas.drawCircle(centerX, centerY, radius, paint);
 
-        float firstStroke = Math.min(1f, draw / 0.4f);
-        float secondStroke = Math.max(0f, (draw - 0.4f) / 0.6f);
-        if (draw == 0f) return;
-        check.reset();
-        check.moveTo(centerX - 7 * unit, centerY);
-        check.lineTo(centerX + (-7 + 5 * firstStroke) * unit, centerY + 5 * firstStroke * unit);
-        if (secondStroke > 0f) {
-            check.lineTo(centerX + (-2 + 10 * secondStroke) * unit,
-                centerY + (5 - 11 * secondStroke) * unit);
+            arcBounds.set(centerX - radius - 3 * unit, centerY - radius - 3 * unit,
+                centerX + radius + 3 * unit, centerY + radius + 3 * unit);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.6f * unit);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(SUCCESS_GREEN);
+            canvas.drawArc(arcBounds, -90f + ringPhase * 240f, 110f + ringPhase * 170f, false, paint);
+
+            paint.setColor(0xff9be0be);
+            paint.setStrokeWidth(1.6f * unit);
+            canvas.drawArc(centerX - 7 * unit, centerY - 7 * unit, centerX + 7 * unit, centerY + 7 * unit,
+                200f, 140f, false, paint);
+            canvas.drawArc(centerX - 4 * unit, centerY - 4 * unit, centerX + 4 * unit, centerY + 4 * unit,
+                190f, 160f, false, paint);
+            canvas.drawLine(centerX, centerY - 2 * unit, centerX, centerY + 5 * unit, paint);
+        } else {
+            float done = Math.min(1f, (progress - 0.72f) / 0.28f);
+            String label = "Doğrulandı";
+            float textWidth = textPaint.measureText(label);
+            float totalWidth = radius * 2f + 10 * unit + textWidth;
+            float iconCenterX = (getWidth() - totalWidth) / 2f + radius;
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(SOFT_GREEN);
+            canvas.drawCircle(iconCenterX, centerY, radius, paint);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(SUCCESS_GREEN);
+            paint.setStrokeWidth(2.4f * unit);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+
+            float firstStroke = Math.min(1f, done / 0.45f);
+            float secondStroke = Math.max(0f, (done - 0.45f) / 0.55f);
+            check.reset();
+            check.moveTo(iconCenterX - 6 * unit, centerY + 0.5f * unit);
+            check.lineTo(iconCenterX + (-6 + 4.5f * firstStroke) * unit,
+                centerY + (0.5f + 4.5f * firstStroke) * unit);
+            if (secondStroke > 0f) {
+                check.lineTo(iconCenterX + (-1.5f + 8.5f * secondStroke) * unit,
+                    centerY + (5f - 9.5f * secondStroke) * unit);
+            }
+            canvas.drawPath(check, paint);
+
+            textPaint.setAlpha(Math.round(255 * done));
+            Paint.FontMetrics fm = textPaint.getFontMetrics();
+            float textY = centerY - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(label, iconCenterX + radius + 10 * unit, textY, textPaint);
+            textPaint.setAlpha(255);
         }
-        paint.setAlpha(255);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.5f * unit);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        canvas.drawPath(check, paint);
     }
 }
