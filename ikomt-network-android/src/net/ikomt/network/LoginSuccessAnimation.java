@@ -264,11 +264,11 @@ final class LoginSuccessAnimation extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setAlpha(alpha);
-        paint.setStrokeWidth(2.15f * unit);
+        paint.setStrokeWidth(1.45f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
 
-        float s = unit * 1.48f;
+        float s = (innerR * 1.25f) / 24f;
         canvas.save();
         canvas.translate(cx - 12 * s, cy - 12 * s);
         canvas.scale(s, s);
