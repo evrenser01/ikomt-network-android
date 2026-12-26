@@ -226,14 +226,14 @@ final class LoginSuccessAnimation extends View {
 
         if (!succeeded) {
             int alpha = scanning ? Math.round(170 + 85 * (float) Math.sin(scanPhase * Math.PI * 2)) : 235;
-            drawRealisticFingerprint(canvas, cx, cy, unit, MINT_IDLE, alpha);
+            drawRealisticFingerprint(canvas, cx, cy, innerR, MINT_IDLE, alpha);
             return;
         }
 
         float checkPhase = Math.max(0f, Math.min(1f, (progress - 0.52f) / 0.40f));
         if (checkPhase < 1f) {
             int fpAlpha = Math.round(255 * (1f - checkPhase));
-            drawRealisticFingerprint(canvas, cx, cy, unit, MINT_GLOW, fpAlpha);
+            drawRealisticFingerprint(canvas, cx, cy, innerR, MINT_GLOW, fpAlpha);
         }
         if (checkPhase > 0f) {
             paint.setStyle(Paint.Style.FILL);
@@ -260,7 +260,7 @@ final class LoginSuccessAnimation extends View {
         }
     }
 
-    private void drawRealisticFingerprint(Canvas canvas, float cx, float cy, float unit, int color, int alpha) {
+    private void drawRealisticFingerprint(Canvas canvas, float cx, float cy, float innerR, int color, int alpha) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setAlpha(alpha);
